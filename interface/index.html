@@ -153,7 +153,7 @@
 const params = new URLSearchParams(location.search);
 const server = params.get("server");
 const base = server ? `${location.protocol === "https:" ? "https" : "http"}://${server}` : "";
-const { TrunkClient, conventionalIndex, duration, mhz } = await import(`${base}/api/client.js`);
+const { TrunkClient, conventionalIndex, duration, mhz, systemId } = await import(`${base}/api/client.js`);
 const rec = new TrunkClient({ server: server ?? undefined, historyLimit: 1000 });
 
 const $ = (id) => document.getElementById(id);
@@ -411,11 +411,14 @@ const audioKept = new Map(); // path → audio, from callFiles
 const missing = new Set();   // paths whose audio failed to load
 const playable = (e) => (audioKept.get(e.path) ?? e.audio) !== false && !missing.has(e.path) && !(e.record.encrypted && !e.record.decrypted);
 
+/** What `listen` names a system by: its id from Trunk Recorder Pro 0.8.3, whose client.js has `systemId`; its short name before. (0: no system's id.) */
+const listenSystem = (short) => (systemId ? ([...(rec.config?.systems ?? []), ...(rec.config?.conventional ?? [])].find((s) => s.shortName === short)?.id ?? 0) : short);
+
 let listenSent = "";
 function applyListen() {
   const on = S.playing && S.src === "live";
   engine.liveOn = on;
-  const f = on ? (S.hold ? { system: S.hold.system || null, talkgroup: S.hold.talkgroup } : {}) : false;
+  const f = on ? (S.hold ? { system: S.hold.system ? listenSystem(S.hold.system) : null, talkgroup: S.hold.talkgroup } : {}) : false;
   const k = JSON.stringify(f);
   if (k !== listenSent) {
     listenSent = k;
